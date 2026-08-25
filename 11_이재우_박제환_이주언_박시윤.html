@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧬 코돈 3염기조합 카드게임 | 이재우·박제환·이주언·박시윤</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #ec4899;
+            --background: #0f172a;
+            --surface: #1e293b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            background-color: var(--surface);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+            color: #818cf8;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-bottom: 2rem;
+        }
+
+        /* 프로그레스 바 (타이머) */
+        .timer-container {
+            width: 100%;
+            height: 12px;
+            background-color: #334155;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 1.5rem;
+        }
+
+        .timer-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #34d399, #f43f5e);
+            transition: width 0.1s linear;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        /* 카드 스타일 */
+        .card-display {
+            background: linear-gradient(135deg, #312e81, #4c1d95);
+            padding: 2rem;
+            border-radius: 15px;
+            font-size: 3.5rem;
+            font-weight: 800;
+            letter-spacing: 5px;
+            margin-bottom: 2rem;
+            box-shadow: inset 0 0 15px rgba(255,255,255,0.1);
+            text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        /* 입력창 */
+        input[type="text"] {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-align: center;
+            border: 3px solid #475569;
+            border-radius: 12px;
+            background-color: #0f172a;
+            color: #fff;
+            text-transform: uppercase;
+            box-sizing: border-box;
+            margin-bottom: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* 버튼 */
+        button {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #4338ca;
+        }
+
+        /* 화면 전환용 클래스 */
+        .hidden {
+            display: none !important;
+        }
+
+        .rule-list {
+            text-align: left;
+            background: #0f172a;
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            color: #cbd5e1;
+        }
+
+        .authors-line {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-bottom: 1.2rem;
+        }
+
+        /* 게임 중 다시 보는 설명 모달 */
+        .help-fab {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            z-index: 50;
+        }
+        .help-fab:hover { background: #4338ca; }
+        .help-fab.hidden { display: none; }
+
+        .help-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.65);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .help-overlay.hidden { display: none; }
+        .help-box {
+            background: var(--surface);
+            border-radius: 16px;
+            padding: 1.75rem;
+            max-width: 420px;
+            width: 100%;
+            box-sizing: border-box;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .help-box h2 { font-size: 1.3rem; margin-bottom: 1rem; color: #818cf8; }
+        .help-close-btn { margin-top: 1rem; }
+
+        .back-fab {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 16px 9px 12px;
+            border-radius: 20px;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid #334155;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            z-index: 150;
+        }
+        .back-fab:hover { background: #293548; }
+    </style>
+</head>
+<body>
+
+    <!-- 목록(인덱스)으로 돌아가기 -->
+    <a class="back-fab" href="./index.html">← 목록으로</a>
+
+    <div class="game-container">
+        <div id="start-screen">
+            <h1>🧬 코돈 카드게임</h1>
+            <p class="subtitle">상보적인 mRNA 결합을 순간적으로 완성하세요!</p>
+            <p class="authors-line">제작: 이재우 · 박제환 · 이주언 · 박시윤</p>
+            <div class="rule-list">
+                <b>🎯 게임 방법</b><br>
+                • 화면에 DNA 주형가닥 3염기(예: <b>ATC</b>)가 카드로 제시됩니다.<br>
+                • 각 염기의 상보적인 mRNA 염기로 바꿔 입력하세요.<br>
+                • 대응 규칙: A ⇄ U (아데닌↔유라실) / T ⇄ A (타이민↔아데닌) / G ⇄ C (구아닌↔사이토신) / C ⇄ G<br>
+                • 예: <b>ATC</b> → 정답은 <b>UAG</b><br><br>
+                <b>⏱ 시간 규칙</b><br>
+                • 처음 제한시간은 <b>30초</b>입니다.<br>
+                • 정답을 맞힐수록 제한시간이 점점 줄어들어 난이도가 올라갑니다.<br>
+                • 아무리 어려워져도 최저 제한시간은 <b>1.5초</b>까지만 줄어듭니다.<br>
+                • 3글자를 입력하면 자동 제출되며, Enter로도 제출할 수 있습니다.<br>
+                • 오답이거나 시간 초과 시 게임이 종료되고 최종 점수가 표시됩니다.
+            </div>
+            <button id="start-btn">게임 시작하기</button>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <div class="info-panel">
+                <div>🔥 ROUND: <span id="round-txt">1</span></div>
+                <div>⏱️ 시간: <span id="timer-txt">30.0</span>s</div>
+            </div>
+            
+            <div class="timer-container">
+                <div id="timer-bar" class="timer-bar"></div>
+            </div>
+
+            <div class="card-display" id="dna-card">---</div>
+            
+            <input type="text" id="user-input" placeholder="정답 입력 (자동 대문자)" maxlength="3" autocomplete="off">
+            <div style="font-size: 0.85rem; color:#94a3b8; margin-top:5px;">입력 후 Enter를 누르거나 3글자가 채워지면 자동 제출됩니다.</div>
+        </div>
+
+        <div id="gameover-screen" class="hidden">
+            <h1 style="color: var(--secondary);">🎮 GAME OVER</h1>
+            <p id="reason-txt" style="margin: 1rem 0; color: #cbd5e1;"></p>
+            <div style="font-size: 2rem; font-weight: bold; margin-bottom: 2rem;">
+                최종 점수: <span id="score-txt" style="color: #34d399;">0</span>점
+            </div>
+            <button id="restart-btn">다시 도전하기</button>
+        </div>
+    </div>
+
+    <!-- 게임 중 언제든 다시 볼 수 있는 설명 모달 -->
+    <button class="help-fab hidden" id="help-fab" title="설명 다시 보기">?</button>
+    <div class="help-overlay hidden" id="help-overlay">
+        <div class="help-box">
+            <h2>🧬 코돈 카드게임 설명</h2>
+            <div class="rule-list" style="margin-bottom:0;">
+                <b>🎯 게임 방법</b><br>
+                • 화면에 DNA 주형가닥 3염기(예: <b>ATC</b>)가 카드로 제시됩니다.<br>
+                • 각 염기의 상보적인 mRNA 염기로 바꿔 입력하세요.<br>
+                • 대응 규칙: A ⇄ U / T ⇄ A / G ⇄ C / C ⇄ G<br>
+                • 예: <b>ATC</b> → 정답은 <b>UAG</b><br><br>
+                <b>⏱ 시간 규칙</b><br>
+                • 정답을 맞힐수록 제한시간이 줄어들며, 최저 <b>1.5초</b>까지 짧아집니다.<br>
+                • 3글자 입력 시 자동 제출, Enter로도 제출 가능합니다.
+            </div>
+            <button id="help-close-btn" class="help-close-btn">닫기</button>
+        </div>
+    </div>
+
+    <script>
+        // 상보적 결합 매핑 데이터
+        const CODON_MAP = { 'A': 'U', 'T': 'A', 'G': 'C', 'C': 'G' };
+        const BASES = ['A', 'T', 'G', 'C'];
+
+        // 게임 상태 변수
+        let score = 0;
+        let currentLimit = 30.0;
+        const minLimit = 1.5;
+        
+        let currentQuestion = "";
+        let currentAnswer = "";
+        
+        let timerInterval = null;
+        let timeLeft = 0.0;
+        let startTime = 0;
+
+        // DOM 요소들
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const userInput = document.getElementById('user-input');
+        
+        const dnaCard = document.getElementById('dna-card');
+        const roundTxt = document.getElementById('round-txt');
+        const timerTxt = document.getElementById('timer-txt');
+        const timerBar = document.getElementById('timer-bar');
+        const scoreTxt = document.getElementById('score-txt');
+        const reasonTxt = document.getElementById('reason-txt');
+
+        // 설명 모달 관련 DOM 요소
+        const helpFab = document.getElementById('help-fab');
+        const helpOverlay = document.getElementById('help-overlay');
+        const helpCloseBtn = document.getElementById('help-close-btn');
+        let helpPausedAt = null;
+
+        function openHelp() {
+            if (!gameScreen.classList.contains('hidden')) {
+                // 게임 중이면 타이머를 잠시 멈춰서 불이익 없이 설명을 볼 수 있게 함
+                clearInterval(timerInterval);
+                helpPausedAt = Date.now();
+            }
+            helpOverlay.classList.remove('hidden');
+        }
+
+        function closeHelp() {
+            helpOverlay.classList.add('hidden');
+            if (helpPausedAt !== null) {
+                // 멈춰있던 시간만큼 startTime을 보정해서 이어서 진행
+                const pausedDuration = Date.now() - helpPausedAt;
+                startTime += pausedDuration;
+                helpPausedAt = null;
+
+                clearInterval(timerInterval);
+                timerInterval = setInterval(() => {
+                    let elapsed = (Date.now() - startTime) / 1000;
+                    timeLeft = currentLimit - elapsed;
+
+                    if (timeLeft <= 0) {
+                        timeLeft = 0;
+                        clearInterval(timerInterval);
+                        gameOver("⏰ 시간 초과! 카드를 제때 내지 못했습니다.");
+                    }
+
+                    timerTxt.innerText = Math.max(0, timeLeft).toFixed(1);
+                    let percent = (timeLeft / currentLimit) * 100;
+                    timerBar.style.width = `${percent}%`;
+                }, 50);
+            }
+        }
+
+        helpFab.addEventListener('click', openHelp);
+        helpCloseBtn.addEventListener('click', closeHelp);
+
+        // 이벤트 리스너 설정
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        
+        // 실시간 입력 감지 (3글자 채워지면 엔터 안 눌러도 즉시 검사)
+        userInput.addEventListener('input', () => {
+            userInput.value = userInput.value.toUpperCase();
+            if (userInput.value.length === 3) {
+                checkAnswer();
+            }
+        });
+
+        // 엔터키 제출 방어용
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && userInput.value.length < 3) {
+                checkAnswer(); // 3글자 안 되어도 엔터치면 오답처리용
+            }
+        });
+
+        // 게임 시작 함수
+        function startGame() {
+            score = 0;
+            currentLimit = 30.0;
+            
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            helpFab.classList.remove('hidden');
+            
+            nextRound();
+        }
+
+        // 새 라운드 생성
+        function nextRound() {
+            userInput.value = "";
+            userInput.focus();
+            
+            roundTxt.innerText = score + 1;
+            timerTxt.innerText = currentLimit.toFixed(1);
+            timerBar.style.width = "100%";
+
+            // 문제 생성
+            currentQuestion = "";
+            currentAnswer = "";
+            for (let i = 0; i < 3; i++) {
+                let rBase = BASES[Math.floor(Math.random() * BASES.length)];
+                currentQuestion += rBase;
+                currentAnswer += CODON_MAP[rBase];
+            }
+            
+            dnaCard.innerText = currentQuestion;
+
+            // 타이머 구동
+            timeLeft = currentLimit;
+            startTime = Date.now();
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                let elapsed = (Date.now() - startTime) / 1000;
+                timeLeft = currentLimit - elapsed;
+
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    clearInterval(timerInterval);
+                    gameOver("⏰ 시간 초과! 카드를 제때 내지 못했습니다.");
+                }
+
+                timerTxt.innerText = Math.max(0, timeLeft).toFixed(1);
+                let percent = (timeLeft / currentLimit) * 100;
+                timerBar.style.width = `${percent}%`;
+            }, 50); // 0.05초마다 갱신하여 부드럽게 감소
+        }
+
+        // 정답 체크 함수
+        function checkAnswer() {
+            clearInterval(timerInterval);
+            const userAns = userInput.value.trim().toUpperCase();
+
+            if (userAns === currentAnswer) {
+                // 정답인 경우
+                score++;
+                playSound(600, 0.1); // 딩동댕 소리 피치 조정
+                
+                // 난이도 하락 알고리즘 적용
+                if (currentLimit > 10.0) {
+                    currentLimit -= 3.0;
+                } else if (currentLimit > 3.0) {
+                    currentLimit -= 1.0;
+                } else {
+                    currentLimit -= 0.3;
+                }
+
+                if (currentLimit < minLimit) {
+                    currentLimit = minLimit;
+                }
+
+                setTimeout(nextRound, 200); // 정답 이펙트를 느낄 아주 짧은 딜레이
+            } else {
+                // 오답인 경우
+                gameOver(`❌ 오답입니다! [${currentQuestion}]의 정답은 [${currentAnswer}] 이었습니다.`);
+            }
+        }
+
+        // 게임 오버 처리
+        function gameOver(reason) {
+            clearInterval(timerInterval);
+            playSound(150, 0.3); // 삐-익 저음 소리
+            
+            reasonTxt.innerText = reason;
+            scoreTxt.innerText = score;
+            
+            gameScreen.classList.add('hidden');
+            gameoverScreen.classList.remove('hidden');
+            helpFab.classList.add('hidden');
+        }
+
+        // 효과음 생성기 (외부 파일 없이 브라우저 자체 음원 사용)
+        function playSound(freq, duration) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // 브라우저 오디오 정책 대처용 공백
+            }
+        }
+    </script>
+</body>
+</html>

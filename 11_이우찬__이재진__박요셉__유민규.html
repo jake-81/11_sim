@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>중화반응 데이터 시뮬레이터 | 이우찬·이재진·박요셉·유민규</title>
+<style>
+body { font-family: 'Malgun Gothic', sans-serif; padding: 20px; background-color: #f9f9f9; color: #333; }
+h1 { color: #2c3e50; border-bottom: 2px solid #34495e; padding-bottom: 10px; }
+.control-panel { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
+.input-group { display: flex; flex-direction: column; gap: 5px; }
+label { font-weight: bold; font-size: 14px; }
+input[type="number"] { width: 90px; padding: 6px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+.btn-group { display: flex; gap: 10px; }
+button { padding: 8px 18px; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+.btn-run { background-color: #2ecc71; }
+.btn-run:hover { background-color: #27ae60; }
+.btn-clear { background-color: #e74c3c; }
+.btn-clear:hover { background-color: #c0392b; }
+.chart-container { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+.chart-title { font-weight: bold; margin-bottom: 10px; color: #34495e; display: flex; gap: 20px; font-size: 14px; align-items: center; }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.visual-display { display: flex; align-items: flex-end; height: 220px; border-left: 2px solid #aaa; border-bottom: 2px solid #aaa; padding: 10px 10px 0 10px; gap: 15px; overflow-x: auto; background: #fafafa; }
+.bar-group { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 60px; position: relative; }
+.bar-wrapper { display: flex; align-items: flex-end; gap: 4px; height: 160px; width: 100%; border-bottom: 1px dashed #ddd; }
+.bar-ion { width: 25px; background: #3498db; transition: height 0.3s ease; border-radius: 3px 3px 0 0; position: relative; }
+.bar-heat { width: 25px; background: #e74c3c; transition: height 0.3s ease; border-radius: 3px 3px 0 0; position: relative; }
+.bar-label { margin-top: 8px; font-size: 11px; font-weight: bold; color: #666; text-align: center; width: 100%; }
+.value-pop { position: absolute; font-size: 9px; font-weight: bold; bottom: 100%; white-space: nowrap; margin-bottom: 2px; left: 50%; transform: translateX(-50%); }
+.table-container { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 1000px; }
+th, td { border: 1px solid #ddd; padding: 12px; text-align: center; font-size: 14px; }
+th { background-color: #34495e; color: white; }
+tr:nth-child(even) { background-color: #f9f9f9; }
+tr:hover { background-color: #f1f2f6; }
+.badge { padding: 4px 8px; border-radius: 4px; color: white; font-weight: bold; font-size: 12px; }
+.acid { background-color: #e74c3c; }
+.neutral { background-color: #2ecc71; }
+.base { background-color: #3498db; }
+.empty-msg { color: #999; padding: 20px; text-align: center; width: 100%; }
+
+/* 설명 화면 (인트로 오버레이) */
+.intro-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; box-sizing: border-box; }
+.intro-overlay.hidden { display: none; }
+.intro-box { background: white; border-radius: 14px; padding: 28px 30px; max-width: 480px; width: 100%; box-shadow: 0 15px 40px rgba(0,0,0,0.25); max-height: 85vh; overflow-y: auto; box-sizing: border-box; }
+.intro-box h2 { margin: 0 0 4px; color: #2c3e50; font-size: 1.4rem; }
+.intro-box .intro-authors { color: #7f8c8d; font-size: 0.85rem; margin-bottom: 16px; }
+.intro-box h3 { color: #2ecc71; font-size: 1rem; margin: 16px 0 6px; }
+.intro-box p, .intro-box li { color: #333; font-size: 0.92rem; line-height: 1.6; }
+.intro-box ul { margin: 4px 0 0; padding-left: 20px; }
+.intro-close-btn { margin-top: 20px; width: 100%; padding: 11px; font-size: 15px; font-weight: bold; background-color: #2ecc71; color: white; border: none; border-radius: 8px; cursor: pointer; }
+.intro-close-btn:hover { background-color: #27ae60; }
+.help-fab { position: fixed; bottom: 20px; right: 20px; width: 44px; height: 44px; border-radius: 50%; background: #34495e; color: white; border: none; font-size: 18px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.25); z-index: 50; }
+.help-fab:hover { background: #2c3e50; }
+
+.back-fab { position: fixed; top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px 9px 12px; border-radius: 20px; background: white; color: #2c3e50; border: 1px solid #dcdde1; font-size: 13px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 10px rgba(0,0,0,0.12); z-index: 150; }
+.back-fab:hover { background: #f5f6fa; }
+</style>
+</head>
+<body>
+
+<!-- 목록(인덱스)으로 돌아가기 -->
+<a class="back-fab" href="./index.html">← 목록으로</a>
+
+<!-- 설명 화면 (인트로 오버레이) -->
+<div class="intro-overlay" id="introOverlay">
+    <div class="intro-box">
+        <h2>🧪 중화반응 데이터 시뮬레이터</h2>
+        <div class="intro-authors">제작: 이우찬 · 이재진 · 박요셉 · 유민규</div>
+
+        <p>염산(HCl)과 수산화나트륨(NaOH) 수용액을 섞었을 때 일어나는 <b>중화반응</b>의 이온 몰수 변화와 발생 열량을 계산해 보여주는 시뮬레이터입니다.</p>
+
+        <h3>🎮 사용 방법</h3>
+        <ul>
+            <li>HCl과 NaOH 각각의 농도(M)와 부피(mL)를 입력합니다.</li>
+            <li>"실험 실시" 버튼을 누르면 H⁺, OH⁻, Na⁺, Cl⁻의 몰수와 생성된 물의 양, 발생 열량이 계산되어 표와 그래프에 누적됩니다.</li>
+            <li>H⁺과 OH⁻ 중 어느 쪽이 더 많은지에 따라 최종 용액이 산성·중성·염기성으로 표시됩니다.</li>
+            <li>그래프의 파란 막대는 총 이온 수(mol), 빨간 막대는 발생 열량(J)을 나타냅니다.</li>
+            <li>"데이터 초기화" 버튼으로 모든 실험 기록을 지울 수 있습니다.</li>
+        </ul>
+
+        <h3>🔬 계산 원리</h3>
+        <p>중화열은 물 1몰이 생성될 때마다 56,000 J이 방출된다고 가정합니다 (H⁺ + OH⁻ → H₂O). H⁺과 OH⁻ 중 더 적은 쪽이 모두 반응해 물이 되고, 남은 이온만큼 용액의 액성이 결정됩니다.</p>
+
+        <button class="intro-close-btn" onclick="closeIntro()">확인하고 시작하기</button>
+    </div>
+</div>
+<button class="help-fab" id="helpFab" onclick="openIntro()" title="설명 다시 보기">?</button>
+
+<h1>중화반응 데이터 시뮬레이터</h1>
+
+<!-- 조건 설정 창 -->
+<div class="control-panel">
+    <div class="input-group">
+        <label>HCl 농도</label>
+        <div><input type="number" id="hcl-conc" value="1.0" step="0.1" min="0"> M</div>
+    </div>
+    <div class="input-group">
+        <label>HCl 부피</label>
+        <div><input type="number" id="hcl-vol" value="50" min="0"> mL</div>
+    </div>
+    <div class="input-group">
+        <label>NaOH 농도</label>
+        <div><input type="number" id="naoh-conc" value="1.0" step="0.1" min="0"> M</div>
+    </div>
+    <div class="input-group">
+        <label>NaOH 부피</label>
+        <div><input type="number" id="naoh-vol" value="50" min="0"> mL</div>
+    </div>
+    <div class="btn-group">
+        <button class="btn-run" onclick="runSimulation()">실험 실시</button>
+        <button class="btn-clear" onclick="clearData()">데이터 초기화</button>
+    </div>
+</div>
+
+<!-- 독립 실행형 실시간 연동 그래프 구역 -->
+<div class="chart-container">
+    <div class="chart-title">
+        <span>실시간 비교 차트</span>
+        <div class="legend-item"><span style="display:inline-block; width:12px; height:12px; background:#3498db; border-radius:2px;"></span> 총 이온 수 (mol)</div>
+        <div class="legend-item"><span style="display:inline-block; width:12px; height:12px; background:#e74c3c; border-radius:2px;"></span> 발생 열량 (J)</div>
+    </div>
+    <!-- 자바스크립트로 데이터 바가 실시간 생성되는 공간 -->
+    <div class="visual-display" id="graph-viewport">
+        <div class="empty-msg" id="empty-msg">실험을 실시하면 그래프가 표시됩니다</div>
+    </div>
+</div>
+
+<!-- 결과 누적 테이블 -->
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>회차</th>
+                <th>입력 조건 (HCl / NaOH)</th>
+                <th>H⁺ 몰수</th>
+                <th>OH⁻ 몰수</th>
+                <th>Na⁺ 몰수</th>
+                <th>Cl⁻ 몰수</th>
+                <th>총 이온 수</th>
+                <th>생성된 물</th>
+                <th>발생 열량</th>
+                <th>액성</th>
+            </tr>
+        </thead>
+        <!-- 데이터가 누적되어 추가됩니다 -->
+        <tbody id="result-body"></tbody>
+    </table>
+</div>
+
+<script>
+// 중화열 (J/mol)
+const NEUTRALIZATION_HEAT = 56000;
+
+// 글로벌 배열 구조로 변환하여 안정적인 추적 보장
+let experimentHistory = [];
+
+function runSimulation() {
+    // 1. 값 읽기
+    const hclConc = parseFloat(document.getElementById('hcl-conc').value) || 0;
+    const hclVol = parseFloat(document.getElementById('hcl-vol').value) || 0;
+    const naohConc = parseFloat(document.getElementById('naoh-conc').value) || 0;
+    const naohVol = parseFloat(document.getElementById('naoh-vol').value) || 0;
+
+    // 2. 실제 화학 계산
+    const hclMol = hclConc * (hclVol / 1000);
+    const naohMol = naohConc * (naohVol / 1000);
+
+    const initH = hclMol;
+    const initCl = hclMol;
+    const initNa = naohMol;
+    const initOh = naohMol;
+
+    let finalH = 0;
+    let finalOh = 0;
+    let waterMol = 0;
+    let solutionType = "";
+    let badgeClass = "";
+
+    if (initH > initOh) {
+        finalH = initH - initOh;
+        waterMol = initOh;
+        solutionType = "산성";
+        badgeClass = "acid";
+    } else if (initH < initOh) {
+        finalOh = initOh - initH;
+        waterMol = initH;
+        solutionType = "염기성";
+        badgeClass = "base";
+    } else {
+        waterMol = initH;
+        solutionType = "중성";
+        badgeClass = "neutral";
+    }
+
+    const finalNa = initNa;
+    const finalCl = initCl;
+    const totalIons = finalH + finalOh + finalNa + finalCl;
+    const heatGenerated = waterMol * NEUTRALIZATION_HEAT;
+
+    // 3. 기록 데이터 객체화하여 배열에 추가
+    const currentRun = {
+        id: experimentHistory.length + 1,
+        condition: `${hclConc}M ${hclVol}mL / ${naohConc}M ${naohVol}mL`,
+        ionCount: totalIons,
+        heat: heatGenerated
+    };
+    experimentHistory.push(currentRun);
+
+    // 4. 표에 행 추가 (누적 반영)
+    const tbody = document.getElementById('result-body');
+    const row = document.createElement('tr');
+    row.innerHTML = `
+        <td>${currentRun.id}회</td>
+        <td style="font-weight:bold; color:#2c3e50;">${currentRun.condition}</td>
+        <td>${finalH.toFixed(5)} mol</td>
+        <td>${finalOh.toFixed(5)} mol</td>
+        <td>${finalNa.toFixed(5)} mol</td>
+        <td>${finalCl.toFixed(5)} mol</td>
+        <td style="font-weight:bold; color:#2980b9;">${totalIons.toFixed(5)} mol</td>
+        <td>${waterMol.toFixed(5)} mol</td>
+        <td style="font-weight:bold; color:#e67e22;">${heatGenerated.toFixed(1)} J</td>
+        <td><span class="badge ${badgeClass}">${solutionType}</span></td>
+    `;
+    tbody.appendChild(row);
+
+    // 5. 브라우저 자체 렌더링 그래프 엔진 작동
+    renderCustomChart();
+}
+
+// 스크립트 에러를 원천 차단하는 브라우저 가상 렌더링 시스템
+function renderCustomChart() {
+    const viewport = document.getElementById('graph-viewport');
+    viewport.innerHTML = ''; // 기존 컴포넌트 비우기
+
+    if (experimentHistory.length === 0) {
+        viewport.innerHTML = '<div class="empty-msg">실험을 실시하면 그래프가 표시됩니다</div>';
+        return;
+    }
+
+    // 최대값을 구하여 동적 스케일링 (그래프가 가득 차게, 깨지지 않도록 조정)
+    const maxIon = Math.max(...experimentHistory.map(item => item.ionCount)) || 1;
+    const maxHeat = Math.max(...experimentHistory.map(item => item.heat)) || 1;
+
+    experimentHistory.forEach(item => {
+        // 화면 높이(160px) 기준 백분율 환산
+        const ionHeightPercentage = (item.ionCount / maxIon) * 100;
+        const heatHeightPercentage = (item.heat / maxHeat) * 100;
+
+        const groupDiv = document.createElement('div');
+        groupDiv.className = 'bar-group';
+        groupDiv.innerHTML = `
+            <div class="bar-wrapper">
+                <!-- 이온수 막대 -->
+                <div class="bar-ion" style="height: ${ionHeightPercentage}%;">
+                    <div class="value-pop" style="color:#2980b9;">${item.ionCount.toFixed(3)}</div>
+                </div>
+                <!-- 열량 막대 -->
+                <div class="bar-heat" style="height: ${heatHeightPercentage}%;">
+                    <div class="value-pop" style="color:#e74c3c;">${item.heat.toFixed(0)}J</div>
+                </div>
+            </div>
+            <div class="bar-label">${item.id}회</div>
+        `;
+        viewport.appendChild(groupDiv);
+    });
+
+    // 최신 그래프 위치로 가로 스크롤을 자동 유도
+    viewport.scrollLeft = viewport.scrollWidth;
+}
+
+// 데이터 전체 리셋 함수
+function clearData() {
+    if (confirm("모든 실험 기록을 초기화하시겠습니까?")) {
+        experimentHistory = [];
+        document.getElementById('result-body').innerHTML = '';
+        renderCustomChart();
+    }
+}
+
+// 설명 화면 열기/닫기
+function closeIntro() {
+    document.getElementById('introOverlay').classList.add('hidden');
+}
+function openIntro() {
+    document.getElementById('introOverlay').classList.remove('hidden');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>위성 궤도 시뮬레이션 | 김지우·이민철·이준원·김찬우</title>
+<style>
+  :root {
+    --bg: #0b0c1a;
+    --panel: #13152a;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #4f8ef7;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --panel-w: 280px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: 'Segoe UI', system-ui, sans-serif; color: var(--text); font-size: 13px; }
+
+  #app { display: flex; width: 100%; height: 100%; }
+
+  #sidebar {
+    width: var(--panel-w); min-width: var(--panel-w); height: 100%;
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #sidebar-header {
+    padding: 14px 16px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  #sidebar-header h1 { font-size: 14px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
+  #sidebar-header p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  #sidebar-scroll { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+  #sidebar-scroll::-webkit-scrollbar { width: 4px; }
+  #sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+  #sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  .section-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 8px;
+  }
+
+  .planet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .planet-btn {
+    padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 12px;
+    font-weight: 500; transition: all 0.15s; display: flex; align-items: center; gap: 6px;
+  }
+  .planet-btn:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+  .planet-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.1); }
+  .planet-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 5px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; }
+  .slider-name { color: var(--muted); font-size: 12px; }
+  .slider-val { font-size: 12px; font-weight: 600; color: var(--text); }
+  input[type=range] {
+    width: 100%; height: 4px; -webkit-appearance: none; appearance: none;
+    background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid var(--bg);
+  }
+
+  .orbit-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    border: 1px solid; margin-bottom: 4px;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  .info-table { width: 100%; border-collapse: collapse; }
+  .info-table tr { border-bottom: 1px solid var(--border); }
+  .info-table tr:last-child { border-bottom: none; }
+  .info-table td { padding: 5px 4px; }
+  .info-table td:first-child { color: var(--muted); font-size: 11px; width: 50%; }
+  .info-table td:last-child { font-size: 12px; font-weight: 600; color: var(--text); text-align: right; }
+
+  .formula-box {
+    background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 11px; line-height: 1.8; color: var(--muted);
+  }
+  .formula-box span { color: var(--text); }
+
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text); cursor: pointer; font-size: 12px;
+    font-weight: 500; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn:hover { background: rgba(255,255,255,0.07); }
+  .btn.primary { background: rgba(79,142,247,0.15); border-color: rgba(79,142,247,0.4); color: var(--accent); }
+  .btn.primary:hover { background: rgba(79,142,247,0.25); }
+
+  .hint-box {
+    background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.2);
+    border-radius: 8px; padding: 8px 10px; font-size: 11px; color: rgba(251,191,36,0.8); line-height: 1.6;
+  }
+
+  #canvasWrap { flex: 1; position: relative; overflow: hidden; cursor: crosshair; }
+  #simCanvas { display: block; }
+
+  #zoomBar {
+    position: absolute; bottom: 14px; right: 14px;
+    display: flex; gap: 4px; align-items: center;
+    background: rgba(19,21,42,0.85); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 8px;
+  }
+  .zoom-btn {
+    width: 24px; height: 24px; border-radius: 5px; border: 1px solid var(--border);
+    background: transparent; color: var(--text); cursor: pointer; font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .zoom-btn:hover { background: rgba(255,255,255,0.08); }
+  #zoomLabel { font-size: 11px; color: var(--muted); min-width: 40px; text-align: center; }
+
+  #dragHint {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(19,21,42,0.9); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 24px; text-align: center;
+    pointer-events: none; transition: opacity 0.3s;
+  }
+  #dragHint h2 { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  #dragHint p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  #vectorCanvas {
+    position: absolute; top: 0; left: 0; pointer-events: none;
+  }
+
+  #speedDisplay {
+    position: absolute; top: 14px; right: 14px;
+    background: rgba(19,21,42,0.9); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; font-weight: 600; color: #fbbf24;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* 설명 화면 (인트로 오버레이) */
+  .intro-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; padding: 20px; box-sizing: border-box;
+  }
+  .intro-overlay.hidden { display: none; }
+  .intro-box {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px 30px; max-width: 500px; width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5); max-height: 85vh; overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .intro-box h2 { margin: 0 0 4px; color: var(--text); font-size: 1.35rem; }
+  .intro-box .intro-authors { color: var(--muted); font-size: 0.82rem; margin-bottom: 16px; }
+  .intro-box h3 { color: var(--accent); font-size: 0.95rem; margin: 16px 0 6px; }
+  .intro-box p, .intro-box li { color: var(--text); font-size: 0.87rem; line-height: 1.65; }
+  .intro-box ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+  .intro-box li b { color: var(--text); }
+  .intro-close-btn {
+    margin-top: 20px; width: 100%; padding: 11px; font-size: 14px; font-weight: 600;
+    background: rgba(79,142,247,0.15); border: 1px solid rgba(79,142,247,0.4);
+    color: var(--accent); border-radius: 10px; cursor: pointer;
+  }
+  .intro-close-btn:hover { background: rgba(79,142,247,0.25); }
+
+  .help-fab {
+    position: fixed; bottom: 16px; left: calc(var(--panel-w) + 16px);
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    font-size: 16px; font-weight: 700; cursor: pointer; z-index: 60;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.4);
+  }
+  .help-fab:hover { background: rgba(255,255,255,0.08); }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600;
+    color: var(--muted); text-decoration: none; margin-bottom: 10px;
+  }
+  .back-link:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- 설명 화면 (인트로 오버레이) -->
+<div class="intro-overlay" id="introOverlay">
+  <div class="intro-box">
+    <h2>🛰️ 위성 궤도 시뮬레이션</h2>
+    <div class="intro-authors">제작: 김지우 · 이민철 · 이준원 · 김찬우</div>
+
+    <p>중력과 대기 항력을 함께 고려해 물체를 발사했을 때 그리는 실제 궤적을 계산하는 2차원 궤도 역학 시뮬레이터입니다.</p>
+
+    <h3>🎮 사용 방법</h3>
+    <ul>
+      <li>왼쪽 상단에서 <b>지구·달·화성·목성</b> 중 하나를 선택합니다.</li>
+      <li>캔버스(우주 공간)의 원하는 지점을 <b>클릭한 채로 드래그</b>하면, 드래그 시작점에서 물체가 발사됩니다. 드래그 방향이 발사 방향, 드래그 길이가 속도 크기입니다. (120px = 슬라이더의 "기준 속도")</li>
+      <li>발사 후 좌측 하단 <b>"▶ 시작"</b> 버튼을 누르면 시뮬레이션이 재생됩니다.</li>
+      <li><b>기준 속도</b>, <b>초기 고도</b> 슬라이더로 다음 발사 조건을 미리 조정할 수 있고, <b>대기 두께·밀도</b> 슬라이더로 공기 저항의 세기를 바꿀 수 있습니다.</li>
+      <li>물체를 <b>클릭</b>하면 선택되어 오른쪽 상단에 실시간 속도·고도 정보가 표시되고, <b>우클릭</b>하면 삭제됩니다.</li>
+      <li>마우스 휠로 확대·축소, <b>Alt+드래그</b>(또는 휠 클릭 드래그)로 화면 이동이 가능합니다.</li>
+      <li>궤도 상태 뱃지는 원 궤도(초록) · 이탈/탈출(노랑) · 충돌·소실(빨강) 등을 실시간으로 알려줍니다.</li>
+    </ul>
+
+    <h3>🔬 계산 원리</h3>
+    <p>뉴턴 만유인력 F=GMm/r²과 지수적으로 감소하는 대기 밀도 모델을 이용해 4차 룽게-쿠타(RK4) 수치적분으로 매 순간의 위치·속도를 계산합니다. 제1우주속도(v₁)는 원 궤도를 유지하는 속도, 제2우주속도(v₂)는 중력을 벗어나는 탈출 속도입니다.</p>
+
+    <button class="intro-close-btn" onclick="closeIntro()">확인하고 시작하기</button>
+  </div>
+</div>
+<button class="help-fab" id="helpFab" onclick="openIntro()" title="설명 다시 보기">?</button>
+
+<div id="app">
+
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <a class="back-link" href="./index.html">← 목록으로</a>
+      <h1>위성 궤도 시뮬레이션</h1>
+      <p>드래그로 발사 · 스크롤로 확대축소</p>
+    </div>
+    <div id="sidebar-scroll">
+
+      <div>
+        <div class="section-label">행성 선택</div>
+        <div class="planet-grid">
+          <button class="planet-btn active" id="pb-earth" onclick="setPlanet('earth')">
+            <span class="planet-dot" style="background:#4f8ef7"></span>지구
+          </button>
+          <button class="planet-btn" id="pb-moon" onclick="setPlanet('moon')">
+            <span class="planet-dot" style="background:#b4b2a9"></span>달
+          </button>
+          <button class="planet-btn" id="pb-mars" onclick="setPlanet('mars')">
+            <span class="planet-dot" style="background:#d85a30"></span>화성
+          </button>
+          <button class="planet-btn" id="pb-jupiter" onclick="setPlanet('jupiter')">
+            <span class="planet-dot" style="background:#ef9f27"></span>목성
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">발사 조건</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-name">기준 속도</span>
+              <span class="slider-val" id="vLabel">7.9 km/s</span>
+            </div>
+            <input type="range" id="slV" min="1" max="900" step="1" value="79" oninput="onV()">
+          </div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-name">초기 고도</span>
+              <span class="slider-val" id="hLabel">400 km</span>
+            </div>
+            <input type="range" id="slH" min="1" max="200" step="1" value="4" oninput="onH()">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">대기</div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-name">대기 두께</span>
+              <span class="slider-val" id="atmLabel">100 km</span>
+            </div>
+            <input type="range" id="slAtm" min="0" max="150" step="1" value="10" oninput="onAtm()">
+          </div>
+          <div class="slider-row">
+            <div class="slider-header">
+              <span class="slider-name">대기 밀도</span>
+              <span class="slider-val" id="rhoLabel">1.0×</span>
+            </div>
+            <input type="range" id="slRho" min="0" max="50" step="1" value="10" oninput="onRho()">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">궤도 상태</div>
+        <div id="orbitBadge" class="orbit-badge" style="color:var(--green);border-color:rgba(52,211,153,0.3)">
+          <span class="badge-dot" style="background:var(--green)"></span>
+          <span id="orbitText">원 궤도</span>
+        </div>
+        <table class="info-table">
+          <tr><td>현재 속도</td><td id="mV">—</td></tr>
+          <tr><td>접선 속도 vₜ</td><td id="mVx" style="color:#4f8ef7">—</td></tr>
+          <tr><td>방사 속도 vᵣ</td><td id="mVy" style="color:#f87171">—</td></tr>
+          <tr><td>현재 고도</td><td id="mAlt">—</td></tr>
+          <tr><td>제1 우주속도 v₁</td><td id="mV1">—</td></tr>
+          <tr><td>제2 우주속도 v₂</td><td id="mV2">—</td></tr>
+          <tr><td>중력가속도 g</td><td id="mG">—</td></tr>
+          <tr><td>항력 가속도</td><td id="mDrag">—</td></tr>
+          <tr><td>물체 상태</td><td id="mStatus">—</td></tr>
+        </table>
+      </div>
+
+      <div class="formula-box">
+        <span>v₁</span> = √(GM/r) &nbsp; 원 궤도<br>
+        <span>v₂</span> = √(2GM/r) &nbsp;탈출<br>
+        <span>a_drag</span> = ½ρv_rel²CₐA/m<br>
+        <span>ρ(h)</span> = ρ₀·e^(−h/H₀)
+      </div>
+
+      <div>
+        <div class="section-label">조작</div>
+        <div class="btn-row">
+          <button class="btn primary" id="btnPlay" onclick="togglePlay()">▶ 시작</button>
+          <button class="btn" onclick="resetSim()">↺ 초기화</button>
+        </div>
+        <div style="margin-top:8px">
+          <button class="btn" style="width:100%" onclick="clearTrail()">궤적 지우기</button>
+        </div>
+      </div>
+
+      <div class="hint-box">
+        캔버스를 드래그해 공 추가·발사 설정<br>
+        캔버스의 임의 우주 위치에서 발사 · 길이에 비례한 속도<br>
+        우클릭으로 공 삭제<br>
+        스크롤로 확대/축소
+      </div>
+
+    </div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="simCanvas"></canvas>
+    <canvas id="vectorCanvas"></canvas>
+
+    <div id="dragHint">
+      <h2>우주 공간의 원하는 위치에서 드래그하세요</h2>
+      <p>드래그 시작점 = 실제 출발 위치<br>드래그 방향 = 발사 방향<br>120 px = 기준 속도 · 길이에 비례<br>행성 내부 클릭은 표면으로 자동 보정</p>
+    </div>
+
+    <div id="zoomBar">
+      <button class="zoom-btn" onclick="zoomIn()">+</button>
+      <span id="zoomLabel">100%</span>
+      <button class="zoom-btn" onclick="zoomOut()">−</button>
+      <button class="zoom-btn" onclick="resetZoom()" style="font-size:10px;width:32px">⌂</button>
+    </div>
+  </div>
+
+</div>
+
+
+<script>
+const G = 6.67430e-11;
+const MAX_TRAIL = 999999;
+const TRAIL_PRUNE_BATCH = 10000;
+const TRAIL_SAMPLE_SECONDS = 1.0;
+const MAX_DRAW_POINTS = 18000;
+const DRAG_SPEED_REFERENCE_PX = 120;
+const BASE_TIME_SCALE = 1600;
+const MIN_ATMOSPHERE_TIME_SCALE = 25;
+
+const VEHICLE = Object.freeze({
+  mass: 1000,       // kg
+  area: 10,         // m²
+  Cd: 2.2           // 무양력 둔체의 대표 항력계수
+});
+
+// 2차원 적도면 모델입니다. R은 기준 반지름, atmosphere.rho0는 기준면 밀도입니다.
+const PLANETS = {
+  earth: {
+    name: '지구', R: 6371e3, M: 5.97219e24, color: '#4f8ef7',
+    rotationPeriod: 86164, hasSolidSurface: true,
+    atmosphere: { rho0: 1.225, scaleHeight: 8500, topKm: 140 }
+  },
+  moon: {
+    name: '달', R: 1737.4e3, M: 7.342e22, color: '#b4b2a9',
+    rotationPeriod: 2360591.5, hasSolidSurface: true,
+    atmosphere: { rho0: 0, scaleHeight: 1, topKm: 0 }
+  },
+  mars: {
+    name: '화성', R: 3389.5e3, M: 6.4171e23, color: '#d85a30',
+    rotationPeriod: 88642.7, hasSolidSurface: true,
+    atmosphere: { rho0: 0.020, scaleHeight: 11100, topKm: 125 }
+  },
+  jupiter: {
+    name: '목성', R: 69911e3, M: 1.89813e27, color: '#ef9f27',
+    rotationPeriod: 35730, hasSolidSurface: false,
+    atmosphere: { rho0: 0.16, scaleHeight: 27000, topKm: 1000 }
+  }
+};
+
+const PLANET_PRESETS = {
+  earth:   { initAltKm: 400,  atmThickKm: 140,  atmDensityMult: 1.0 },
+  moon:    { initAltKm: 100,  atmThickKm: 0,    atmDensityMult: 0.0 },
+  mars:    { initAltKm: 300,  atmThickKm: 125,  atmDensityMult: 1.0 },
+  jupiter: { initAltKm: 5000, atmThickKm: 1000, atmDensityMult: 1.0 }
+};
+
+let planetKey = 'earth';
+let planet = PLANETS[planetKey];
+
+let initSpeed = 7670;
+let initAltKm = 400;
+let atmThickKm = 140;
+let atmDensityMult = 1.0;
+
+let playing = false;
+let raf = null;
+let lastT = null;
+
+let objects = [];
+let nextObjectId = 1;
+let selectedObjectId = null;
+
+let zoom = 1.0;
+let camX = 0, camY = 0;
+
+let dragStart = null, dragCurrent = null, isDragging = false;
+let isPanning = false, panStart = null, panCamStart = null;
+let dragPreviewTrail = [];
+let dragPreviewMode = 'none';
+
+const wrap = document.getElementById('canvasWrap');
+const simCanvas = document.getElementById('simCanvas');
+const ctx = simCanvas.getContext('2d');
+const vecCanvas = document.getElementById('vectorCanvas');
+const vctx = vecCanvas.getContext('2d');
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function resize() {
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  simCanvas.width = w;
+  simCanvas.height = h;
+  vecCanvas.width = w;
+  vecCanvas.height = h;
+  if (objects.length === 0) resetView();
+  drawFrame();
+}
+
+function resetView() {
+  const w = simCanvas.width;
+  const h = simCanvas.height;
+  camX = w / 2;
+  camY = h / 2;
+  const screenR = Math.min(w, h) * 0.18;
+  zoom = screenR / planet.R;
+  updateZoomLabel();
+}
+
+function worldToScreen(wx, wy) {
+  return [camX + wx * zoom, camY + wy * zoom];
+}
+
+function screenToWorld(sx, sy) {
+  return [(sx - camX) / zoom, (sy - camY) / zoom];
+}
+
+function mu() {
+  return G * planet.M;
+}
+
+function v1AtR(r) {
+  return Math.sqrt(mu() / Math.max(r, 1));
+}
+
+function v2AtR(r) {
+  return Math.sqrt(2 * mu() / Math.max(r, 1));
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function atmDensity(alt) {
+  const atm = planet.atmosphere;
+  const top = atmThickKm * 1000;
+  if (top <= 0 || atmDensityMult <= 0 || atm.rho0 <= 0) return 0;
+  if (!Number.isFinite(alt) || alt >= top) return 0;
+
+  const h = Math.max(0, alt);
+  let rho = atm.rho0 * atmDensityMult * Math.exp(-h / atm.scaleHeight);
+
+  // 대기 상단에서 밀도가 갑자기 0이 되지 않도록 마지막 15% 구간을 부드럽게 감쇠합니다.
+  const fadeStart = top * 0.85;
+  if (h > fadeStart) {
+    rho *= 1 - smoothstep(fadeStart, top, h);
+  }
+  return Math.max(0, rho);
+}
+
+function atmosphereVelocity(x, y) {
+  if (planet.atmosphere.rho0 <= 0 || !planet.rotationPeriod) return { vx: 0, vy: 0 };
+  const omega = 2 * Math.PI / planet.rotationPeriod;
+  return { vx: -omega * y, vy: omega * x };
+}
+
+function getEnvironment(x, y, vx, vy) {
+  const r2 = x * x + y * y;
+  const r = Math.sqrt(r2);
+  if (!Number.isFinite(r) || r < 1) {
+    return {
+      valid: false, r: 0, alt: -planet.R, rho: 0,
+      axG: 0, ayG: 0, axD: 0, ayD: 0,
+      dragAcc: 0, relSpeed: 0, g: 0
+    };
+  }
+
+  const grav = mu() / r2;
+  const axG = -grav * x / r;
+  const ayG = -grav * y / r;
+  const alt = r - planet.R;
+  const rho = atmDensity(alt);
+  const air = atmosphereVelocity(x, y);
+  const rvx = vx - air.vx;
+  const rvy = vy - air.vy;
+  const relSpeed = Math.hypot(rvx, rvy);
+
+  let dragAcc = 0;
+  let axD = 0;
+  let ayD = 0;
+  if (rho > 0 && relSpeed > 1e-9) {
+    dragAcc = 0.5 * rho * relSpeed * relSpeed * VEHICLE.Cd * VEHICLE.area / VEHICLE.mass;
+    axD = -dragAcc * rvx / relSpeed;
+    ayD = -dragAcc * rvy / relSpeed;
+  }
+
+  return {
+    valid: true, r, alt, rho, axG, ayG, axD, ayD,
+    dragAcc, relSpeed, g: grav
+  };
+}
+
+function derivative(x, y, vx, vy) {
+  const env = getEnvironment(x, y, vx, vy);
+  return {
+    dx: vx,
+    dy: vy,
+    dvx: env.axG + env.axD,
+    dvy: env.ayG + env.ayD
+  };
+}
+
+// 중력과 속도 의존 항력을 함께 안정적으로 적분하기 위한 4차 Runge-Kutta 적분입니다.
+function rk4Step(state, dt) {
+  const k1 = derivative(state.x, state.y, state.vx, state.vy);
+  const k2 = derivative(
+    state.x + k1.dx * dt * 0.5,
+    state.y + k1.dy * dt * 0.5,
+    state.vx + k1.dvx * dt * 0.5,
+    state.vy + k1.dvy * dt * 0.5
+  );
+  const k3 = derivative(
+    state.x + k2.dx * dt * 0.5,
+    state.y + k2.dy * dt * 0.5,
+    state.vx + k2.dvx * dt * 0.5,
+    state.vy + k2.dvy * dt * 0.5
+  );
+  const k4 = derivative(
+    state.x + k3.dx * dt,
+    state.y + k3.dy * dt,
+    state.vx + k3.dvx * dt,
+    state.vy + k3.dvy * dt
+  );
+
+  return {
+    x: state.x + dt * (k1.dx + 2 * k2.dx + 2 * k3.dx + k4.dx) / 6,
+    y: state.y + dt * (k1.dy + 2 * k2.dy + 2 * k3.dy + k4.dy) / 6,
+    vx: state.vx + dt * (k1.dvx + 2 * k2.dvx + 2 * k3.dvx + k4.dvx) / 6,
+    vy: state.vy + dt * (k1.dvy + 2 * k2.dvy + 2 * k3.dvy + k4.dvy) / 6
+  };
+}
+
+function chooseAdaptiveDt(state, remaining, maxStep = 2.0) {
+  const env = getEnvironment(state.x, state.y, state.vx, state.vy);
+  if (!env.valid) return Math.min(remaining, 0.01);
+
+  const speed = Math.max(Math.hypot(state.vx, state.vy), 1);
+  let dt = Math.min(remaining, maxStep);
+
+  // 한 적분 단계에서 항력으로 속도가 3% 이상 변하지 않게 제한합니다.
+  if (env.dragAcc > 1e-8) {
+    dt = Math.min(dt, Math.max(0.002, 0.03 * speed / env.dragAcc));
+  }
+
+  // 지표면을 한 번에 통과하는 수치 오류를 줄입니다.
+  const radialSpeed = (state.x * state.vx + state.y * state.vy) / Math.max(env.r, 1);
+  if (radialSpeed < -1 && env.alt > 0) {
+    dt = Math.min(dt, Math.max(0.002, 0.12 * env.alt / -radialSpeed));
+  }
+
+  if (env.rho > 0.05) dt = Math.min(dt, 0.05);
+  else if (env.rho > 1e-3) dt = Math.min(dt, 0.20);
+  else if (env.rho > 1e-7) dt = Math.min(dt, 0.75);
+
+  return clamp(dt, Math.min(remaining, 0.002), remaining);
+}
+
+function setUIPlanetPreset(key) {
+  const preset = PLANET_PRESETS[key];
+  if (!preset) return;
+
+  initAltKm = preset.initAltKm;
+  atmThickKm = preset.atmThickKm;
+  atmDensityMult = preset.atmDensityMult;
+
+  const slAtm = document.getElementById('slAtm');
+  slAtm.max = Math.max(150, Math.ceil(atmThickKm / 10 * 1.5));
+  slAtm.value = Math.round(atmThickKm / 10);
+
+  const slRho = document.getElementById('slRho');
+  slRho.value = Math.round(atmDensityMult * 10);
+
+  document.getElementById('atmLabel').textContent = atmThickKm + ' km';
+  document.getElementById('rhoLabel').textContent = atmDensityMult.toFixed(1) + '×';
+}
+
+function configurePlanetLaunchControls() {
+  const preset = PLANET_PRESETS[planetKey];
+  const slH = document.getElementById('slH');
+  const slV = document.getElementById('slV');
+
+  const maxAltKm = Math.max(3000, preset.initAltKm * 3, planet.atmosphere.topKm * 3);
+  slH.max = Math.ceil(maxAltKm / 100);
+  slH.value = Math.max(1, Math.round(preset.initAltKm / 100));
+  onH();
+
+  const r = planet.R + initAltKm * 1000;
+  const circular = v1AtR(r);
+  const escape = v2AtR(r);
+  slV.max = Math.max(250, Math.ceil(escape * 1.4 / 100));
+  slV.value = Math.max(1, Math.round(circular / 100));
+  onV();
+}
+
+function resetSim() {
+  playing = false;
+  if (raf !== null) cancelAnimationFrame(raf);
+  raf = null;
+  document.getElementById('btnPlay').textContent = '▶ 시작';
+  lastT = null;
+  objects = [];
+  nextObjectId = 1;
+  selectedObjectId = null;
+  dragStart = null;
+  dragCurrent = null;
+  isDragging = false;
+  dragPreviewTrail = [];
+  dragPreviewMode = 'none';
+  resetView();
+  document.getElementById('dragHint').style.opacity = '1';
+  clearVec();
+  updateInfo(null);
+  drawFrame();
+}
+
+function clearTrail() {
+  for (const obj of objects) {
+    obj.trail = [{ x: obj.x, y: obj.y }];
+    obj.trailAccumulator = 0;
+  }
+  drawFrame();
+}
+
+function togglePlay() {
+  if (objects.length === 0) return;
+  playing = !playing;
+  document.getElementById('btnPlay').textContent = playing ? '⏸ 일시정지' : '▶ 시작';
+  if (playing) {
+    lastT = null;
+    raf = requestAnimationFrame(loop);
+  } else if (raf !== null) {
+    cancelAnimationFrame(raf);
+    raf = null;
+  }
+}
+
+function setPlanet(key) {
+  if (!PLANETS[key]) return;
+  planetKey = key;
+  planet = PLANETS[key];
+  document.querySelectorAll('.planet-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pb-' + key).classList.add('active');
+  setUIPlanetPreset(key);
+  configurePlanetLaunchControls();
+  resetSim();
+}
+
+function onV() {
+  initSpeed = Number(document.getElementById('slV').value) * 100;
+  document.getElementById('vLabel').textContent = (initSpeed / 1000).toFixed(1) + ' km/s';
+}
+
+function onH() {
+  initAltKm = Number(document.getElementById('slH').value) * 100;
+  document.getElementById('hLabel').textContent = initAltKm + ' km';
+}
+
+function onAtm() {
+  atmThickKm = Number(document.getElementById('slAtm').value) * 10;
+  document.getElementById('atmLabel').textContent = atmThickKm + ' km';
+  refreshPredictions();
+  drawFrame();
+}
+
+function onRho() {
+  atmDensityMult = Number(document.getElementById('slRho').value) / 10;
+  document.getElementById('rhoLabel').textContent = atmDensityMult.toFixed(1) + '×';
+  refreshPredictions();
+  drawFrame();
+}
+
+function refreshPredictions() {
+  for (const obj of objects) {
+    if (obj.active) {
+      obj.futureTrail = predictOrbit(obj.x, obj.y, obj.vx, obj.vy, 24000, false);
+    }
+  }
+}
+
+function makeObjectLabel(id) {
+  return `object ${id}`;
+}
+
+function createObject(wx, wy, vx, vy, mode = 'locked') {
+  const id = nextObjectId++;
+  const obj = {
+    id,
+    label: makeObjectLabel(id),
+    x: wx,
+    y: wy,
+    vx,
+    vy,
+    active: true,
+    status: '비행 중',
+    impactSpeed: null,
+    simTime: 0,
+    trailAccumulator: 0,
+    trail: [{ x: wx, y: wy }],
+    futureTrail: [],
+    futureTrailMode: mode,
+    color: `hsl(${(id * 47) % 360} 90% 60%)`
+  };
+  obj.futureTrail = predictOrbit(wx, wy, vx, vy, 24000, false);
+  objects.push(obj);
+  selectedObjectId = obj.id;
+  document.getElementById('dragHint').style.opacity = '0';
+  return obj;
+}
+
+function getSelectedObject() {
+  return objects.find(o => o.id === selectedObjectId) || objects[objects.length - 1] || null;
+}
+
+function appendTrailPoint(obj) {
+  if (obj.trail.length >= MAX_TRAIL) {
+    obj.trail.splice(0, Math.min(TRAIL_PRUNE_BATCH, obj.trail.length));
+  }
+  obj.trail.push({ x: obj.x, y: obj.y });
+}
+
+function advancePredictionState(state, dt) {
+  const next = rk4Step(state, dt);
+  if (![next.x, next.y, next.vx, next.vy].every(Number.isFinite)) {
+    return { ...state, invalid: true };
+  }
+  return next;
+}
+
+function predictOrbit(wx, wy, vx, vy, maxSteps = 24000, previewMode = false) {
+  const points = [{ x: wx, y: wy }];
+  let state = { x: wx, y: wy, vx, vy };
+  const start = { ...state };
+  const r0 = Math.hypot(wx, wy);
+  const nominalPeriod = 2 * Math.PI * Math.sqrt(Math.pow(Math.max(r0, planet.R), 3) / mu());
+  const maxTime = Math.min(nominalPeriod * 1.8, previewMode ? 120000 : 500000);
+  const targetPoints = previewMode ? 1000 : 4500;
+  const sampleEvery = Math.max(0.5, maxTime / targetPoints);
+  const maxIntegratorStep = previewMode ? 4.0 : 5.0;
+  let elapsed = 0;
+  let nextSample = sampleEvery;
+
+  for (let step = 0; step < maxSteps && elapsed < maxTime; step++) {
+    const env = getEnvironment(state.x, state.y, state.vx, state.vy);
+    if (!env.valid || env.r <= planet.R) break;
+    if (env.r > planet.R * 120) break;
+
+    const dt = chooseAdaptiveDt(state, Math.min(maxTime - elapsed, maxIntegratorStep), maxIntegratorStep);
+    const next = advancePredictionState(state, dt);
+    if (next.invalid) break;
+
+    const nextR = Math.hypot(next.x, next.y);
+    state = next;
+    elapsed += dt;
+
+    if (elapsed >= nextSample) {
+      points.push({ x: state.x, y: state.y });
+      nextSample += sampleEvery;
+    }
+
+    if (nextR <= planet.R) {
+      const scale = planet.R / Math.max(nextR, 1);
+      points.push({ x: state.x * scale, y: state.y * scale });
+      break;
+    }
+
+    if (elapsed > nominalPeriod * 0.65) {
+      const distanceToStart = Math.hypot(state.x - start.x, state.y - start.y);
+      const v0 = Math.hypot(start.vx, start.vy) || 1;
+      const vNow = Math.hypot(state.vx, state.vy) || 1;
+      const dot = (start.vx * state.vx + start.vy * state.vy) / (v0 * vNow);
+      if (distanceToStart < planet.R * 0.015 && dot > 0.985) {
+        points.push({ x: state.x, y: state.y });
+        break;
+      }
+    }
+  }
+
+  return points;
+}
+
+function getFreeLaunchScreenPoint(mx, my) {
+  // 캔버스에서 클릭한 위치를 그대로 출발점으로 사용합니다.
+  // 다만 행성 내부에서 시작하면 즉시 충돌 판정이 나므로,
+  // 내부 클릭만 지표면(또는 목성 기준면) 바로 바깥으로 보정합니다.
+  const [wx, wy] = screenToWorld(mx, my);
+  const r = Math.hypot(wx, wy);
+  const minimumR = planet.R * 1.001;
+
+  if (Number.isFinite(r) && r >= minimumR) {
+    return { screenX: mx, screenY: my, worldX: wx, worldY: wy, corrected: false };
+  }
+
+  let angle = Math.atan2(wy, wx);
+  if (!Number.isFinite(angle)) angle = 0;
+  const worldX = Math.cos(angle) * minimumR;
+  const worldY = Math.sin(angle) * minimumR;
+  const [screenX, screenY] = worldToScreen(worldX, worldY);
+  return { screenX, screenY, worldX, worldY, corrected: true };
+}
+
+function getLaunchSpeedFromDrag(lengthPx) {
+  const multiplier = clamp(lengthPx / DRAG_SPEED_REFERENCE_PX, 0.05, 3.0);
+  return initSpeed * multiplier;
+}
+
+function getLaunchVector() {
+  if (!dragStart || !dragCurrent) return null;
+  const dx = dragCurrent.x - dragStart.x;
+  const dy = dragCurrent.y - dragStart.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 6) return null;
+  const speed = getLaunchSpeedFromDrag(len);
+  return {
+    len,
+    speed,
+    vx: dx / len * speed,
+    vy: dy / len * speed
+  };
+}
+
+function updateDragPrediction() {
+  const launch = getLaunchVector();
+  if (!launch || !dragStart) {
+    dragPreviewTrail = [];
+    dragPreviewMode = 'none';
+    return;
+  }
+  const [wx, wy] = screenToWorld(dragStart.x, dragStart.y);
+  dragPreviewTrail = predictOrbit(wx, wy, launch.vx, launch.vy, 6000, true);
+  dragPreviewMode = 'preview';
+}
+
+function launchObjectFromDrag() {
+  const launch = getLaunchVector();
+  if (!launch || !dragStart) return null;
+  const [wx, wy] = screenToWorld(dragStart.x, dragStart.y);
+  return createObject(wx, wy, launch.vx, launch.vy, 'locked');
+}
+
+function stopAtBoundary(obj, previous, next) {
+  const oldR = Math.hypot(previous.x, previous.y);
+  const newR = Math.hypot(next.x, next.y);
+  const oldAlt = oldR - planet.R;
+  const newAlt = newR - planet.R;
+  const denominator = oldAlt - newAlt;
+  const t = denominator > 0 ? clamp(oldAlt / denominator, 0, 1) : 1;
+
+  let ix = previous.x + (next.x - previous.x) * t;
+  let iy = previous.y + (next.y - previous.y) * t;
+  const ir = Math.hypot(ix, iy) || 1;
+  ix *= planet.R / ir;
+  iy *= planet.R / ir;
+
+  const ivx = previous.vx + (next.vx - previous.vx) * t;
+  const ivy = previous.vy + (next.vy - previous.vy) * t;
+
+  obj.x = ix;
+  obj.y = iy;
+  obj.impactSpeed = Math.hypot(ivx, ivy);
+  obj.vx = 0;
+  obj.vy = 0;
+  obj.active = false;
+  obj.status = planet.hasSolidSurface ? '지표면 충돌' : '심층 대기로 소실';
+  obj.futureTrail = [];
+  appendTrailPoint(obj);
+}
+
+function stepObject(obj, totalDt) {
+  if (!obj.active || totalDt <= 0) return;
+  let remaining = totalDt;
+  let guard = 0;
+
+  while (remaining > 1e-9 && obj.active && guard < 20000) {
+    guard++;
+    const previous = { x: obj.x, y: obj.y, vx: obj.vx, vy: obj.vy };
+    const dt = chooseAdaptiveDt(previous, remaining, 2.0);
+    const next = rk4Step(previous, dt);
+
+    if (![next.x, next.y, next.vx, next.vy].every(Number.isFinite)) {
+      obj.active = false;
+      obj.status = '수치 오류로 정지';
+      obj.vx = 0;
+      obj.vy = 0;
+      obj.futureTrail = [];
+      break;
+    }
+
+    const nextR = Math.hypot(next.x, next.y);
+    if (nextR <= planet.R) {
+      stopAtBoundary(obj, previous, next);
+      break;
+    }
+
+    obj.x = next.x;
+    obj.y = next.y;
+    obj.vx = next.vx;
+    obj.vy = next.vy;
+    obj.simTime += dt;
+    obj.trailAccumulator += dt;
+    remaining -= dt;
+
+    if (obj.trailAccumulator >= TRAIL_SAMPLE_SECONDS) {
+      appendTrailPoint(obj);
+      obj.trailAccumulator %= TRAIL_SAMPLE_SECONDS;
+    }
+
+    if (nextR > planet.R * 120) {
+      obj.active = false;
+      obj.status = '시뮬레이션 범위 이탈';
+      obj.futureTrail = [];
+      appendTrailPoint(obj);
+      break;
+    }
+  }
+
+  if (guard >= 20000) {
+    obj.status = '적분 단계 제한';
+  }
+}
+
+function step(dt) {
+  for (const obj of objects) stepObject(obj, dt);
+}
+
+function getSimulationTimeScale() {
+  let scale = BASE_TIME_SCALE;
+  const top = Math.max(atmThickKm * 1000, 1);
+
+  for (const obj of objects) {
+    if (!obj.active) continue;
+    const alt = Math.hypot(obj.x, obj.y) - planet.R;
+    if (alt < top) {
+      const ratio = clamp(alt / top, 0, 1);
+      const localScale = MIN_ATMOSPHERE_TIME_SCALE +
+        (BASE_TIME_SCALE - MIN_ATMOSPHERE_TIME_SCALE) * ratio * ratio;
+      scale = Math.min(scale, localScale);
+    }
+  }
+  return scale;
+}
+
+function loop(ts) {
+  if (!playing) return;
+  if (lastT === null) {
+    lastT = ts;
+    raf = requestAnimationFrame(loop);
+    return;
+  }
+
+  const realDt = Math.min(Math.max((ts - lastT) / 1000, 0), 0.05);
+  lastT = ts;
+  const simDt = realDt * getSimulationTimeScale();
+
+  step(simDt);
+  drawFrame();
+  updateInfo(getSelectedObject());
+  raf = requestAnimationFrame(loop);
+}
+
+function drawFrame() {
+  const w = simCanvas.width;
+  const h = simCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0b0c1a';
+  ctx.fillRect(0, 0, w, h);
+
+  drawStars(w, h);
+  drawAtmosphere();
+  drawPlanet();
+  drawAllFutureTrails();
+  drawAllTrails();
+  drawAllObjects();
+  if (isDragging && dragStart && dragCurrent) drawDragArrow();
+  drawOrbitGuide();
+  drawSpeedDisplay();
+  drawVectors(getSelectedObject());
+}
+
+function drawStars(w, h) {
+  for (let i = 0; i < 180; i++) {
+    const sx = (i * 2531 + 173) % Math.max(w, 1);
+    const sy = (i * 1847 + 311) % Math.max(h, 1);
+    const alpha = 0.18 + (i % 8) * 0.08;
+    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawAtmosphere() {
+  if (atmThickKm <= 0 || atmDensityMult <= 0) return;
+
+  const [cx, cy] = worldToScreen(0, 0);
+  const pxR = planet.R * zoom;
+  const pxAtm = (planet.R + atmThickKm * 1000) * zoom;
+  if (!(pxAtm > pxR)) return;
+
+  const rings = 30;
+  for (let i = rings; i >= 1; i--) {
+    const t = i / rings;
+    const r = pxR + (pxAtm - pxR) * t;
+    const alpha = (1 - t) * (1 - t) * 0.13;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(170,210,255,${alpha})`;
+    ctx.fill();
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, pxAtm, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(190,220,255,0.14)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawPlanet() {
+  const [cx, cy] = worldToScreen(0, 0);
+  const pxR = planet.R * zoom;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, pxR, 0, Math.PI * 2);
+  ctx.fillStyle = planet.color + '22';
+  ctx.fill();
+  ctx.strokeStyle = planet.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.font = 'bold 12px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(planet.name, cx, cy);
+}
+
+function drawPolyline(trail, strokeStyle, lineWidth, dashed = false, alpha = 1) {
+  if (!trail || trail.length < 2) return;
+  const stride = Math.max(1, Math.ceil(trail.length / MAX_DRAW_POINTS));
+  const first = worldToScreen(trail[0].x, trail[0].y);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(first[0], first[1]);
+  for (let i = stride; i < trail.length; i += stride) {
+    const p = worldToScreen(trail[i].x, trail[i].y);
+    ctx.lineTo(p[0], p[1]);
+  }
+  const last = trail[trail.length - 1];
+  const lastP = worldToScreen(last.x, last.y);
+  ctx.lineTo(lastP[0], lastP[1]);
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.setLineDash(dashed ? [6, 6] : []);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFutureTrail(trail, mode, color = '#ffffff', width = 1.8) {
+  if (!trail || trail.length < 2) return;
+  ctx.save();
+  if (mode === 'locked') {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 7;
+    drawPolyline(trail, color, 2.2, false, 0.48);
+  } else {
+    drawPolyline(trail, color, width, true, 0.40);
+  }
+  ctx.restore();
+}
+
+function drawAllFutureTrails() {
+  for (const obj of objects) {
+    drawFutureTrail(obj.futureTrail, obj.futureTrailMode, obj.color);
+  }
+  if (dragPreviewTrail.length > 1) {
+    drawFutureTrail(dragPreviewTrail, dragPreviewMode, '#fbbf24', 1.7);
+  }
+}
+
+function drawAllTrails() {
+  for (const obj of objects) {
+    drawPolyline(obj.trail, obj.color, 1.25, false, 0.55);
+  }
+}
+
+function drawAllObjects() {
+  for (const obj of objects) drawObject(obj);
+}
+
+function drawObject(obj) {
+  const [sx, sy] = worldToScreen(obj.x, obj.y);
+  const selected = obj.id === selectedObjectId;
+
+  ctx.beginPath();
+  ctx.arc(sx, sy, selected ? 6 : 5, 0, Math.PI * 2);
+  ctx.fillStyle = obj.active ? (selected ? '#ffd76a' : '#fbbf24') : '#9ca3af';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillStyle = selected ? 'rgba(255,215,106,0.95)' : 'rgba(255,255,255,0.82)';
+  ctx.fillText(obj.label, sx + 8, sy - 8);
+}
+
+function drawSpeedDisplay() {
+  const obj = getSelectedObject();
+  if (!obj) return;
+
+  const speed = Math.hypot(obj.vx, obj.vy);
+  const r = Math.hypot(obj.x, obj.y);
+  const alt = r - planet.R;
+  const circular = v1AtR(r);
+  const [sx, sy] = worldToScreen(obj.x, obj.y);
+  const x = sx + 20;
+  const y = sy - 20;
+  const padding = 12;
+
+  ctx.font = 'bold 13px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const lines = [
+    `v: ${(speed / 1000).toFixed(2)} km/s`,
+    `h: ${(alt / 1000).toFixed(1)} km`,
+    `v1: ${(circular / 1000).toFixed(2)} km/s`
+  ];
+
+  let maxWidth = 0;
+  for (const line of lines) maxWidth = Math.max(maxWidth, ctx.measureText(line).width);
+
+  ctx.fillStyle = 'rgba(19,21,42,0.85)';
+  ctx.fillRect(x - padding, y - padding, maxWidth + padding * 2, lines.length * 16 + padding * 2);
+  ctx.strokeStyle = 'rgba(251,191,36,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - padding, y - padding, maxWidth + padding * 2, lines.length * 16 + padding * 2);
+
+  ctx.fillStyle = '#fbbf24';
+  for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], x, y + i * 16);
+}
+
+function drawDragArrow() {
+  const launch = getLaunchVector();
+  if (!launch || !dragStart || !dragCurrent) return;
+
+  const x1 = dragStart.x;
+  const y1 = dragStart.y;
+  const x2 = dragCurrent.x;
+  const y2 = dragCurrent.y;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+
+  ctx.strokeStyle = 'rgba(251,191,36,0.88)';
+  ctx.lineWidth = 2.3;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  const hw = 11;
+  ctx.fillStyle = 'rgba(251,191,36,0.96)';
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hw * Math.cos(angle - 0.5), y2 - hw * Math.sin(angle - 0.5));
+  ctx.lineTo(x2 - hw * Math.cos(angle + 0.5), y2 - hw * Math.sin(angle + 0.5));
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(251,191,36,0.92)';
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText((launch.speed / 1000).toFixed(2) + ' km/s', x2 + 8, y2 - 4);
+}
+
+function drawOrbitGuide() {
+  const obj = getSelectedObject();
+  if (!obj) return;
+  const r = Math.hypot(obj.x, obj.y);
+  const [cx, cy] = worldToScreen(0, 0);
+  const pxR = r * zoom;
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, pxR, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawVectors(obj) {
+  if (!obj) {
+    clearVec();
+    return;
+  }
+
+  vctx.clearRect(0, 0, vecCanvas.width, vecCanvas.height);
+  const [sx, sy] = worldToScreen(obj.x, obj.y);
+  const r = Math.hypot(obj.x, obj.y);
+  if (!Number.isFinite(r) || r === 0) return;
+
+  const rx = obj.x / r;
+  const ry = obj.y / r;
+  const tx = -ry;
+  const ty = rx;
+  const vr = obj.vx * rx + obj.vy * ry;
+  const vt = obj.vx * tx + obj.vy * ty;
+  const scale = 0.011;
+
+  drawArrow(vctx, sx, sy, sx + rx * vr * scale, sy + ry * vr * scale, '#f87171', 'vᵣ');
+  drawArrow(vctx, sx, sy, sx + tx * vt * scale, sy + ty * vt * scale, '#4f8ef7', 'vₜ');
+  drawArrow(vctx, sx, sy, sx + obj.vx * scale * 0.85, sy + obj.vy * scale * 0.85, '#fbbf24', 'v');
+}
+
+function drawArrow(c, x1, y1, x2, y2, color, label) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 4) return;
+
+  c.strokeStyle = color;
+  c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.stroke();
+
+  const angle = Math.atan2(dy, dx);
+  const hw = 9;
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x2, y2);
+  c.lineTo(x2 - hw * Math.cos(angle - 0.5), y2 - hw * Math.sin(angle - 0.5));
+  c.lineTo(x2 - hw * Math.cos(angle + 0.5), y2 - hw * Math.sin(angle + 0.5));
+  c.closePath();
+  c.fill();
+
+  c.font = 'bold 11px system-ui';
+  c.fillStyle = color;
+  c.textAlign = dx >= 0 ? 'left' : 'right';
+  c.textBaseline = dy >= 0 ? 'top' : 'bottom';
+  c.fillText(label, x2 + (dx >= 0 ? 5 : -5), y2 + (dy >= 0 ? 3 : -3));
+}
+
+function clearVec() {
+  vctx.clearRect(0, 0, vecCanvas.width, vecCanvas.height);
+}
+
+function classifyOrbit(obj) {
+  if (!obj.active) return obj.status;
+  const r = Math.hypot(obj.x, obj.y);
+  const speed2 = obj.vx * obj.vx + obj.vy * obj.vy;
+  const specificEnergy = 0.5 * speed2 - mu() / r;
+  const h = Math.abs(obj.x * obj.vy - obj.y * obj.vx);
+
+  if (specificEnergy >= 0) return '탈출 궤도';
+
+  const eccentricitySquared = Math.max(0, 1 + 2 * specificEnergy * h * h / (mu() * mu()));
+  const eccentricity = Math.sqrt(eccentricitySquared);
+  const semiMajor = -mu() / (2 * specificEnergy);
+  const periapsis = semiMajor * (1 - eccentricity);
+
+  if (periapsis <= planet.R) return '충돌 예정 궤도';
+  if (eccentricity < 0.03) return '원형에 가까운 궤도';
+  return '타원 궤도';
+}
+
+function setOrbitBadge(text) {
+  const badge = document.getElementById('orbitBadge');
+  const orbitText = document.getElementById('orbitText');
+  const dot = document.querySelector('#orbitBadge .badge-dot');
+  let color = '#4f8ef7';
+
+  if (text.includes('충돌') || text.includes('오류') || text.includes('소실')) color = '#f87171';
+  else if (text.includes('원형')) color = '#34d399';
+  else if (text.includes('탈출') || text.includes('이탈')) color = '#fbbf24';
+
+  badge.style.color = color;
+  badge.style.borderColor = color + '55';
+  dot.style.background = color;
+  orbitText.textContent = text;
+}
+
+function updateInfo(obj) {
+  const ids = ['mV', 'mVx', 'mVy', 'mAlt', 'mV1', 'mV2', 'mG', 'mDrag', 'mStatus'];
+  if (!obj) {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = '—';
+    }
+    setOrbitBadge('대기 중');
+    return;
+  }
+
+  const r = Math.hypot(obj.x, obj.y);
+  const rx = obj.x / r;
+  const ry = obj.y / r;
+  const tx = -ry;
+  const ty = rx;
+  const speed = Math.hypot(obj.vx, obj.vy);
+  const vr = obj.vx * rx + obj.vy * ry;
+  const vt = obj.vx * tx + obj.vy * ty;
+  const alt = r - planet.R;
+  const circular = v1AtR(r);
+  const escape = v2AtR(r);
+  const env = getEnvironment(obj.x, obj.y, obj.vx, obj.vy);
+  const orbitClass = classifyOrbit(obj);
+
+  document.getElementById('mV').textContent = (speed / 1000).toFixed(3) + ' km/s';
+  document.getElementById('mVx').textContent = (vt / 1000).toFixed(3) + ' km/s';
+  document.getElementById('mVy').textContent = (vr / 1000).toFixed(3) + ' km/s';
+  document.getElementById('mAlt').textContent = (alt / 1000).toFixed(1) + ' km';
+  document.getElementById('mV1').textContent = (circular / 1000).toFixed(3) + ' km/s';
+  document.getElementById('mV2').textContent = (escape / 1000).toFixed(3) + ' km/s';
+  document.getElementById('mG').textContent = env.g.toFixed(3) + ' m/s²';
+  document.getElementById('mDrag').textContent = env.dragAcc.toFixed(4) + ' m/s²';
+  const statusText = obj.impactSpeed !== null
+    ? `${obj.status} (${(obj.impactSpeed / 1000).toFixed(2)} km/s)`
+    : obj.status;
+  document.getElementById('mStatus').textContent = statusText;
+  setOrbitBadge(orbitClass);
+}
+
+function zoomIn() {
+  zoom *= 1.3;
+  drawFrame();
+  updateZoomLabel();
+}
+
+function zoomOut() {
+  zoom /= 1.3;
+  drawFrame();
+  updateZoomLabel();
+}
+
+function resetZoom() {
+  resetView();
+  drawFrame();
+  updateZoomLabel();
+}
+
+function updateZoomLabel() {
+  const base = Math.min(simCanvas.width, simCanvas.height) * 0.18 / planet.R;
+  const pct = Math.round(zoom / base * 100);
+  document.getElementById('zoomLabel').textContent = pct + '%';
+}
+
+function hitTestObject(mx, my) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const obj of objects) {
+    const [sx, sy] = worldToScreen(obj.x, obj.y);
+    const dist = Math.hypot(mx - sx, my - sy);
+    if (dist < 12 && dist < bestDist) {
+      best = obj;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function deleteObjectAt(mx, my) {
+  const obj = hitTestObject(mx, my);
+  if (!obj) return false;
+  objects = objects.filter(o => o.id !== obj.id);
+  if (selectedObjectId === obj.id) {
+    selectedObjectId = objects.length ? objects[objects.length - 1].id : null;
+  }
+  if (objects.length === 0) document.getElementById('dragHint').style.opacity = '1';
+  drawFrame();
+  updateInfo(getSelectedObject());
+  return true;
+}
+
+function finishDrag() {
+  if (!isDragging) return;
+  const created = launchObjectFromDrag();
+  isDragging = false;
+  dragStart = null;
+  dragCurrent = null;
+  dragPreviewTrail = [];
+  dragPreviewMode = 'none';
+
+  if (created) {
+    selectedObjectId = created.id;
+    document.getElementById('btnPlay').textContent = '▶ 시작';
+    updateInfo(created);
+  }
+  drawFrame();
+}
+
+wrap.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const [wx, wy] = screenToWorld(mx, my);
+  const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  zoom *= factor;
+  camX = mx - wx * zoom;
+  camY = my - wy * zoom;
+  drawFrame();
+  updateZoomLabel();
+}, { passive: false });
+
+wrap.addEventListener('mousedown', (e) => {
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  if (e.button === 1 || e.altKey) {
+    isPanning = true;
+    panStart = { x: mx, y: my };
+    panCamStart = { x: camX, y: camY };
+    wrap.style.cursor = 'grab';
+    return;
+  }
+
+  if (e.button === 2) {
+    deleteObjectAt(mx, my);
+    return;
+  }
+
+  const hit = hitTestObject(mx, my);
+  if (hit) {
+    selectedObjectId = hit.id;
+    updateInfo(hit);
+    drawFrame();
+    return;
+  }
+
+  const launchPoint = getFreeLaunchScreenPoint(mx, my);
+  dragStart = { x: launchPoint.screenX, y: launchPoint.screenY };
+  dragCurrent = { x: mx, y: my };
+  isDragging = true;
+  updateDragPrediction();
+  drawFrame();
+});
+
+wrap.addEventListener('mousemove', (e) => {
+  const rect = wrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  if (isPanning && panStart) {
+    camX = panCamStart.x + (mx - panStart.x);
+    camY = panCamStart.y + (my - panStart.y);
+    drawFrame();
+    return;
+  }
+
+  if (isDragging) {
+    dragCurrent = { x: mx, y: my };
+    updateDragPrediction();
+    drawFrame();
+  }
+});
+
+wrap.addEventListener('mouseup', () => {
+  if (isPanning) {
+    isPanning = false;
+    panStart = null;
+    wrap.style.cursor = 'crosshair';
+    return;
+  }
+  finishDrag();
+});
+
+window.addEventListener('mouseup', () => {
+  if (isPanning) {
+    isPanning = false;
+    panStart = null;
+    wrap.style.cursor = 'crosshair';
+  }
+  if (isDragging) finishDrag();
+});
+
+wrap.addEventListener('mouseleave', () => {
+  if (isPanning) {
+    isPanning = false;
+    panStart = null;
+    wrap.style.cursor = 'crosshair';
+  }
+});
+
+wrap.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
+window.addEventListener('resize', resize);
+
+setUIPlanetPreset(planetKey);
+configurePlanetLaunchControls();
+resize();
+resetSim();
+
+// 설명 화면 열기/닫기
+function closeIntro() {
+  document.getElementById('introOverlay').classList.add('hidden');
+}
+function openIntro() {
+  document.getElementById('introOverlay').classList.remove('hidden');
+}
+
+</script>
+
+</body>
+</html>
